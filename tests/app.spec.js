@@ -293,14 +293,17 @@ test.describe('Viewfinder App', () => {
       });
       const firstItem = page.locator('.location-item').first();
       const visibilityBtn = firstItem.locator('.visibility-btn');
+      const locId = await visibilityBtn.getAttribute('data-id');
       const initialIcon = await visibilityBtn.textContent();
       await visibilityBtn.click();
       await page.waitForTimeout(300);
 
-      // Wait for icon to change (retry a few times)
+      // Re-locate the same button after re-render: renderLocationList()
+      // replaces the list DOM, so the pre-click element is detached.
+      const movedBtn = page.locator(`.visibility-btn[data-id="${locId}"]`);
       let newIcon = '';
       for (let i = 0; i < 5; i++) {
-        newIcon = await visibilityBtn.textContent();
+        newIcon = await movedBtn.textContent();
         if (newIcon !== initialIcon) break;
         await page.waitForTimeout(100);
       }
@@ -344,6 +347,19 @@ test.describe('Viewfinder App', () => {
 
   test.describe('No console errors during interactions', () => {
     test('interacting with all toggles produces no errors', async ({ page }) => {
+      // Panels are hidden by beforeEach; show them (minimized) so their
+      // in-panel control buttons are visible and clickable.
+      await page.evaluate(() => {
+        if (window.__locationsPanelAPI) {
+          window.__locationsPanelAPI.show();
+          window.__locationsPanelAPI.minimize();
+        }
+        if (window.__debugPaneAPI) {
+          window.__debugPaneAPI.show();
+          window.__debugPaneAPI.minimize();
+        }
+      });
+
       await page.locator('#maximize-locations-btn').click();
       await page.locator('#minimize-locations-btn').click();
       await page.locator('#maximize-debug-btn').click();

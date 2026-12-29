@@ -27,7 +27,10 @@ test.describe('Debug Pane - Isolated', () => {
       const content = document.getElementById('debug-content');
 
       if (pane) {
-        pane.style.display = 'none';
+        // Keep the pane visible (minimized = header bar only) so its
+        // in-panel control buttons remain clickable. Hiding it entirely
+        // (display: none) also hides the buttons, making them unclickable.
+        pane.style.display = 'flex';
         pane.dataset.state = 'minimized';
       }
       if (maximizeBtn) maximizeBtn.style.display = 'flex';
@@ -103,9 +106,21 @@ test.describe('Debug Pane - Isolated', () => {
     await expect(page.locator('#settings-overlay')).toBeVisible();
 
     const toggle = page.locator('#toggle-debug-pane');
-    await toggle.click();
+    const panel = page.locator('#debug-pane');
 
-    await expect(page.locator('#debug-pane')).toHaveAttribute('data-state', 'maximized');
+    // Default: checked = visible & minimized
+    const isChecked = await toggle.isChecked();
+    if (isChecked) {
+      await toggle.click();
+      await expect(toggle).not.toBeChecked();
+      await expect(panel).toBeHidden();
+    }
+
+    // Check to show - settings controls visibility only, remembers minimized state
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-state', 'minimized', { timeout: 5000 });
 
     await page.locator('#settings-close-btn').click();
   });
