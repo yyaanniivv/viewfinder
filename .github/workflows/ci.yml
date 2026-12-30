@@ -37,6 +37,9 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      - name: Generate self-signed SSL certificates
+        run: openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 365 -nodes -subj "/CN=localhost"
+
       - name: Run Playwright tests
         run: npx playwright test --reporter=github
         env:
