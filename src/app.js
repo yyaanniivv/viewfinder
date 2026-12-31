@@ -272,7 +272,6 @@ async function init() {
     cameraToggleBtn,
     video,
     overlay: document.getElementById('overlay'),
-    isCameraEnabled: () => state.cameraEnabled,
     debug,
     showError,
   });

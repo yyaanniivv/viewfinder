@@ -38,7 +38,7 @@ test.describe('Capture on long press', () => {
     expect(resetProgress).toBe(0);
   });
 
-  test('completing the long press with the camera off shows an error and does not toggle', async ({
+  test('completing the long press works without the camera on', async ({
     page,
   }) => {
     const btn = page.locator('#camera-toggle-btn');
@@ -46,9 +46,8 @@ test.describe('Capture on long press', () => {
     await page.waitForTimeout(1200);
     await btn.dispatchEvent('pointerup', { button: 0 });
 
-    await expect(page.getByText('Turn on the camera to capture the view')).toBeVisible({
-      timeout: 5000,
-    });
+    // No error toast: capture does not require the camera
+    await expect(page.getByText('Turn on the camera to capture the view')).toBeHidden();
 
     // The long-press capture consumed the click: camera stays off
     await expect(btn.locator('.camera-icon-off')).toBeVisible();
@@ -61,8 +60,6 @@ test.describe('Capture on long press', () => {
     await page.waitForTimeout(150);
     await btn.dispatchEvent('pointerup', { button: 0 });
     await page.waitForTimeout(400);
-
-    await expect(page.getByText('Turn on the camera to capture the view')).toBeHidden();
 
     const progress = await btn.evaluate(b => {
       const ring = b.querySelector('.capture-ring');

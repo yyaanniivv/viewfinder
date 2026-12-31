@@ -18,7 +18,6 @@ export function initCapture(deps = {}) {
     cameraToggleBtn,
     video,
     overlay,
-    isCameraEnabled,
     debug = () => {},
     showError,
   } = deps;
@@ -47,37 +46,20 @@ export function initCapture(deps = {}) {
   }
 
   /**
-   * Toast shown after a successful capture, with a download link.
-   * Auto-removes after 8 seconds.
+   * Auto-download the captured PNG in the background (no prompt/toast).
+   * Creates a hidden anchor, clicks it to trigger the download, then revokes
+   * the blob URL once the browser has picked it up.
    */
-  function showCaptureToast(url, name) {
-    const toast = document.createElement('div');
-    toast.className = 'info-toast capture-toast';
-    toast.style.cssText =
-      'top: 100px; left: 50%; transform: translateX(-50%); padding: 12px 24px; ' +
-      'background: rgba(78, 205, 196, 0.9); color: white; border-radius: 8px; ' +
-      'font-weight: 500; z-index: 60; animation: slideDown 0.3s ease-out; ' +
-      'display: flex; flex-direction: column; align-items: center; gap: 8px;';
-    toast.textContent = 'Screenshot captured';
-
+  function downloadCapture(url, name) {
     const dl = document.createElement('a');
-    dl.textContent = 'Download screenshot';
+    dl.style.display = 'none';
     dl.href = url;
     dl.download = name;
-    dl.style.cssText =
-      'margin-top: 6px; padding: 8px 14px; font-size: 13px; ' +
-      'border: 1px solid rgba(255,255,255,0.7); border-radius: 6px; ' +
-      'color: white; text-decoration: none; backdrop-filter: blur(6px); ' +
-      'display: inline-block;';
-    dl.onclick = () => {
-      toast.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 100);
-    };
-    toast.appendChild(dl);
-
-    document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 8000);
-    return toast;
+    document.body.appendChild(dl);
+    dl.click();
+    document.body.removeChild(dl);
+    setTimeout(() => URL.revokeObjectURL(url), 100);
+    debug('Capture downloaded: ' + name);
   }
 
   function stopAnimation() {
@@ -98,7 +80,7 @@ export function initCapture(deps = {}) {
 
   /**
    * Composite the current video frame and the overlay canvas into a PNG
-   * and offer it as a download via a toast.
+   * and download it in the background (no prompt).
    */
   async function captureScreenshot() {
     if (capturing) return;
@@ -106,17 +88,6 @@ export function initCapture(deps = {}) {
 
     justCaptured = true;
     setTimeout(() => { justCaptured = false; }, 300); // suppress the ensuing click toggle
-
-    if (!isCameraEnabled || !isCameraEnabled()) {
-      showError?.('Turn on the camera to capture the view');
-      capturing = false;
-      return;
-    }
-    if (!video || video.videoWidth === 0) {
-      showError?.('Camera frame not ready yet');
-      capturing = false;
-      return;
-    }
 
     flashViewport();
 
@@ -130,9 +101,11 @@ export function initCapture(deps = {}) {
       canvas.height = h;
       const ctx = canvas.getContext('2d');
 
-      // The camera frame fills the viewport (object-fit: cover)
-      ctx.drawImage(video, 0, 0, w, h);
-      // Composite the horizon/marker overlay on top
+      // Composite whatever is visible: the camera frame (if on) plus the
+      // horizon/marker overlay on top. Works even with the camera off.
+      if (video && video.videoWidth > 0) {
+        ctx.drawImage(video, 0, 0, w, h);
+      }
       if (overlay) ctx.drawImage(overlay, 0, 0, w, h);
 
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -140,8 +113,8 @@ export function initCapture(deps = {}) {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
       const name = `viewfinder-capture-${stamp}.png`;
 
-      showCaptureToast(url, name);
-      debug('Capture saved: ' + name);
+      downloadCapture(url, name);
+      debug('Capture downloaded: ' + name);
     } catch (err) {
       debug('Capture error: ' + err.message);
       showError?.('Failed to capture screenshot');
