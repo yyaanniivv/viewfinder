@@ -252,18 +252,27 @@ input, select, button {
 
 .capture-ring {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: -10px;
   width: calc(100% + 20px);
   height: calc(100% + 20px);
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 6px solid transparent;
-  border-image: conic-gradient(from 0deg, var(--accent) 0%, var(--accent) var(--capture-progress, 0%), transparent var(--capture-progress, 0%)) 1;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s ease;
   z-index: 1;
+  display: block;
+}
+
+.capture-ring circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 7;
+  stroke-linecap: round;
+  /* 2 * PI * r(38) ≈ 239 */
+  stroke-dasharray: 239;
+  stroke-dashoffset: 239; /* hidden until holding starts */
+  filter: drop-shadow(0 0 6px rgba(78, 205, 196, 0.45));
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
 }
 
 .camera-toggle-btn.capture-holding .capture-ring {

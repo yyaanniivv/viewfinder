@@ -16,8 +16,9 @@ test.describe('Capture on long press', () => {
     await page.waitForTimeout(300);
 
     const progress = await btn.evaluate(b => {
-      const ring = b.querySelector('.capture-ring');
-      return ring ? parseFloat(ring.style.getPropertyValue('--capture-progress') || '0') : -1;
+      const circle = b.querySelector('.capture-ring-path');
+      const s = circle ? getComputedStyle(circle) : null;
+      return s ? parseFloat(s.strokeDasharray) - parseFloat(s.strokeDashoffset) : -1;
     });
     expect(progress).toBeGreaterThan(0);
 
@@ -32,8 +33,9 @@ test.describe('Capture on long press', () => {
     await page.waitForTimeout(300);
 
     const resetProgress = await btn.evaluate(b => {
-      const ring = b.querySelector('.capture-ring');
-      return ring ? parseFloat(ring.style.getPropertyValue('--capture-progress') || '0') : -1;
+      const circle = b.querySelector('.capture-ring-path');
+      const s = circle ? getComputedStyle(circle) : null;
+      return s ? parseFloat(s.strokeDasharray) - parseFloat(s.strokeDashoffset) : -1;
     });
     expect(resetProgress).toBe(0);
   });

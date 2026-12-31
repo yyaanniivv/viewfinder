@@ -27,12 +27,14 @@ export function initCapture(deps = {}) {
   let capturing = false;
   let justCaptured = false;
 
-  // Radial progress ring that sits around the shutter button while holding
-  const ring = document.createElement('div');
-  ring.className = 'capture-ring';
-  ring.setAttribute('aria-hidden', 'true');
-  ring.style.setProperty('--capture-progress', '0%');
-  cameraToggleBtn?.appendChild(ring);
+  // Radial progress ring that forms around the shutter button while holding
+  const ringSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ringSvg.className = 'capture-ring';
+  ringSvg.setAttribute('aria-hidden', 'true');
+  ringSvg.innerHTML =
+    '<circle class="capture-ring-path" cx="50%" cy="50%" r="38" stroke-width="7" fill="none"/>';
+  const ringCircle = ringSvg.querySelector('.capture-ring-path');
+  cameraToggleBtn?.appendChild(ringSvg);
 
   /**
    * Brief white flash over the camera viewport when the capture fires
@@ -74,8 +76,8 @@ export function initCapture(deps = {}) {
     holdStart = 0;
     capturing = false;
     cameraToggleBtn?.classList.remove('capture-holding');
-    ring.style.setProperty('--capture-progress', '0%');
-    ring.style.opacity = '0';
+    ringCircle.style.strokeDashoffset = '239';
+    ringSvg.style.opacity = '0';
   }
 
   /**
@@ -137,12 +139,13 @@ export function initCapture(deps = {}) {
   function beginHold() {
     if (holdStart) return;
     cameraToggleBtn?.classList.add('capture-holding');
-    ring.style.opacity = '1';
+    ringSvg.style.opacity = '1';
     holdStart = performance.now();
     (function animate(now) {
       if (!holdStart) return;
       const p = Math.min(100, ((now - holdStart) / HOLD_DURATION) * 100);
-      ring.style.setProperty('--capture-progress', `${p}%`);
+      // 2 * PI * r(38) ≈ 239: full dash hidden at offset 239, fully drawn at 0
+      ringCircle.style.strokeDashoffset = String(239 * (1 - p / 100));
       if (p >= 100) {
         raf = null;
         holdStart = 0;
@@ -182,7 +185,7 @@ export function initCapture(deps = {}) {
       });
       cameraToggleBtn?.removeEventListener('pointerdown', beginHold);
       resetUI();
-      ring.remove();
+      ringSvg.remove();
     },
     /** True once after a capture fired, to let the click handler skip the toggle */
     wasJustCaptured() {
