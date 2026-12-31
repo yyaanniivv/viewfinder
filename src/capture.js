@@ -3,7 +3,7 @@
  *
  * Press and hold the camera (shutter) button. While holding, a radial
  * progress ring forms around the button — like hold-to-confirm controls
- * in games. When the ring completes (~2.5s), a screenshot of the view
+ * in games. When the ring completes (~1.5s), a screenshot of the view
  * (camera frame composited with the horizon/marker overlay) is captured
  * and downloaded automatically in the background as a PNG to share.
  *
@@ -22,17 +22,16 @@ export function initCapture(deps = {}) {
     showError,
   } = deps;
 
-  let raf = null;
   let holdStart = 0;
   let capturing = false;
   let justCaptured = false;
+  let captureTimeout = null;
 
   // Circular progress ring wrapper. The wrapper is circular with overflow:
   // hidden so the square conic-gradient border-image clips to a true circle.
   const ring = document.createElement('div');
   ring.className = 'capture-ring';
   ring.setAttribute('aria-hidden', 'true');
-  ring.style.setProperty('--capture-progress', '0%');
 
   const progress = document.createElement('div');
   progress.className = 'capture-ring-progress';
@@ -65,20 +64,16 @@ export function initCapture(deps = {}) {
     debug('Capture downloaded: ' + name);
   }
 
-  function stopAnimation() {
-    if (raf) {
-      cancelAnimationFrame(raf);
-      raf = null;
-    }
-  }
-
   /** Reset all hold/capture UI state back to idle. */
   function resetUI() {
-    stopAnimation();
+    if (captureTimeout) {
+      clearTimeout(captureTimeout);
+      captureTimeout = null;
+    }
     holdStart = 0;
     capturing = false;
     cameraToggleBtn?.classList.remove('capture-holding');
-    ring.style.setProperty('--capture-progress', '0%');
+    progress?.classList.remove('capture-animate');
     ring.style.opacity = '0';
   }
 
@@ -173,33 +168,34 @@ export function initCapture(deps = {}) {
   function completeHold() {
     if (capturing) return;
     holdStart = 0;
-    stopAnimation();
-    resetUI();
+    cameraToggleBtn?.classList.remove('capture-holding');
+    progress?.classList.remove('capture-animate');
+    ring.style.opacity = '0';
     captureScreenshot();
   }
 
   function beginHold() {
     if (holdStart) return;
     cameraToggleBtn?.classList.add('capture-holding');
+    progress?.classList.add('capture-animate');
     ring.style.opacity = '1';
     holdStart = performance.now();
-    (function animate(now) {
-      if (!holdStart) return;
-      const p = Math.min(100, ((now - holdStart) / HOLD_DURATION) * 100);
-      ring.style.setProperty('--capture-progress', `${p}%`);
-      if (p >= 100) {
-        raf = null;
-        holdStart = 0;
-        // captureScreenshot() resets the UI in its finally block
-        captureScreenshot();
-        return;
-      }
-      raf = requestAnimationFrame(animate);
-    })();
+    captureTimeout = setTimeout(() => {
+      captureTimeout = null;
+      holdStart = 0;
+      cameraToggleBtn?.classList.remove('capture-holding');
+      progress?.classList.remove('capture-animate');
+      ring.style.opacity = '0';
+      captureScreenshot();
+    }, HOLD_DURATION);
   }
 
   function endHold() {
     if (!holdStart) return;
+    if (captureTimeout) {
+      clearTimeout(captureTimeout);
+      captureTimeout = null;
+    }
     // Only treat as a completed capture if the hold duration was reached;
     // otherwise it was a short tap — cancel silently.
     if (performance.now() - holdStart >= HOLD_DURATION) {
@@ -207,10 +203,10 @@ export function initCapture(deps = {}) {
     } else {
       resetUI();
     }
+    holdStart = 0;
   }
 
   cameraToggleBtn?.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
     e.preventDefault();
     beginHold();
   }, { passive: false });

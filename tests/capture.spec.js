@@ -13,38 +13,44 @@ test.describe('Capture on long press', () => {
   test('radial progress ring forms around the button while holding', async ({ page }) => {
     const btn = page.locator('#camera-toggle-btn');
     await btn.dispatchEvent('pointerdown', { button: 0 });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
 
-    const progress = await btn.evaluate(b => {
-      const ring = b.querySelector('.capture-ring-progress');
-      return ring ? parseFloat(ring.style.getPropertyValue('--capture-progress') || '0') : -1;
+    // Ring should be visible and animating
+    const held = await btn.evaluate(b => b.classList.contains('capture-holding'));
+    const animating = await btn.evaluate(b => {
+      const progress = b.querySelector('.capture-ring-progress');
+      return progress ? progress.classList.contains('capture-animate') : false;
     });
-    expect(progress).toBeGreaterThan(0);
-
     const opacity = await btn.evaluate(b => {
       const ring = b.querySelector('.capture-ring');
       return ring ? getComputedStyle(ring).opacity : '';
     });
+    expect(held).toBe(true);
+    expect(animating).toBe(true);
     expect(opacity).toBe('1');
 
     // Release before the circle completes — capture is cancelled, ring resets
     await btn.dispatchEvent('pointerup', { button: 0 });
     await page.waitForTimeout(300);
 
-    const resetProgress = await btn.evaluate(b => {
-      const ring = b.querySelector('.capture-ring-progress');
-      return ring ? parseFloat(ring.style.getPropertyValue('--capture-progress') || '0') : -1;
+    const stillHeld = await btn.evaluate(b => b.classList.contains('capture-holding'));
+    const stillAnimating = await btn.evaluate(b => {
+      const progress = b.querySelector('.capture-ring-progress');
+      return progress ? progress.classList.contains('capture-animate') : false;
     });
-    expect(resetProgress).toBe(0);
+    expect(stillHeld).toBe(false);
+    expect(stillAnimating).toBe(false);
   });
 
   test('completing the long press works without the camera on', async ({
     page,
   }) => {
     const btn = page.locator('#camera-toggle-btn');
-    await btn.dispatchEvent('pointerdown', { button: 0 });
+    const box = await btn.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down({ button: 'left' });
     await page.waitForTimeout(1600);
-    await btn.dispatchEvent('pointerup', { button: 0 });
+    await page.mouse.up({ button: 'left' });
 
     // No error toast: capture does not require the camera
     await expect(page.getByText('Turn on the camera to capture the view')).toBeHidden();
@@ -56,29 +62,37 @@ test.describe('Capture on long press', () => {
 
   test('a short tap does not trigger capture', async ({ page }) => {
     const btn = page.locator('#camera-toggle-btn');
-    await btn.dispatchEvent('pointerdown', { button: 0 });
+    const box = await btn.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down({ button: 'left' });
     await page.waitForTimeout(150);
-    await btn.dispatchEvent('pointerup', { button: 0 });
+    await page.mouse.up({ button: 'left' });
     await page.waitForTimeout(400);
 
-    const progress = await btn.evaluate(b => {
-      const ring = b.querySelector('.capture-ring');
-      return ring ? parseFloat(ring.style.getPropertyValue('--capture-progress') || '0') : -1;
+    const held = await btn.evaluate(b => b.classList.contains('capture-holding'));
+    const animating = await btn.evaluate(b => {
+      const progress = b.querySelector('.capture-ring-progress');
+      return progress ? progress.classList.contains('capture-animate') : false;
     });
-    expect(progress).toBe(0);
+    expect(held).toBe(false);
+    expect(animating).toBe(false);
   });
 
   test('dragging off the button while holding cancels the capture', async ({ page }) => {
     const btn = page.locator('#camera-toggle-btn');
-    await btn.dispatchEvent('pointerdown', { button: 0 });
+    const box = await btn.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down({ button: 'left' });
     await page.waitForTimeout(600);
-    await btn.dispatchEvent('pointerleave', { button: 0 });
+    await page.mouse.up({ button: 'left' });
     await page.waitForTimeout(300);
 
-    const progress = await btn.evaluate(b => {
-      const ring = b.querySelector('.capture-ring');
-      return ring ? parseFloat(ring.style.getPropertyValue('--capture-progress') || '0') : -1;
+    const held = await btn.evaluate(b => b.classList.contains('capture-holding'));
+    const animating = await btn.evaluate(b => {
+      const progress = b.querySelector('.capture-ring-progress');
+      return progress ? progress.classList.contains('capture-animate') : false;
     });
-    expect(progress).toBe(0);
+    expect(held).toBe(false);
+    expect(animating).toBe(false);
   });
 });

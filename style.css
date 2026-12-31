@@ -276,6 +276,22 @@ input, select, button {
   filter: drop-shadow(0 0 6px rgba(78, 205, 196, 0.45));
 }
 
+@property --capture-progress {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes capture-ring-progress {
+  to {
+    --capture-progress: 100%;
+  }
+}
+
+.camera-toggle-btn.capture-holding .capture-ring-progress.capture-animate {
+  animation: capture-ring-progress var(--capture-duration, 1500ms) linear forwards;
+}
+
 .camera-toggle-btn.capture-holding .capture-ring {
   opacity: 1;
 }
