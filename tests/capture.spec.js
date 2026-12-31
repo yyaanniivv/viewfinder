@@ -43,7 +43,7 @@ test.describe('Capture on long press', () => {
   }) => {
     const btn = page.locator('#camera-toggle-btn');
     await btn.dispatchEvent('pointerdown', { button: 0 });
-    await page.waitForTimeout(2600);
+    await page.waitForTimeout(1600);
     await btn.dispatchEvent('pointerup', { button: 0 });
 
     // No error toast: capture does not require the camera
