@@ -11,7 +11,7 @@
  */
 
 // How long the button must be held before the capture fires
-const HOLD_DURATION = 1500; // ms
+const HOLD_DURATION = 2500; // ms
 
 export function initCapture(deps = {}) {
   const {

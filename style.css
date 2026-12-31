@@ -267,7 +267,8 @@ input, select, button {
   stroke: var(--accent);
   stroke-width: 7;
   stroke-linecap: round;
-  /* 2 * PI * r(38) ≈ 239 */
+  /* 2 * PI * r(38) ≈ 239. Starts at 12 o'clock (rotate -90deg) and draws
+     clockwise around the edge as stroke-dashoffset decreases to 0. */
   stroke-dasharray: 239;
   stroke-dashoffset: 239; /* hidden until holding starts */
   filter: drop-shadow(0 0 6px rgba(78, 205, 196, 0.45));
