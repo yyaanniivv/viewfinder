@@ -237,6 +237,52 @@ input, select, button {
   box-shadow: 0 4px 20px rgba(0,0,0,0.3), 0 0 0 4px rgba(78, 205, 196, 0.3);
 }
 
+/* Capture on long press: radial progress ring around the shutter button */
+.camera-toggle-btn {
+  position: relative;
+  z-index: 2;
+  -webkit-touch-callout: none;
+}
+
+.camera-toggle-btn.capture-holding {
+  transform: scale(0.94);
+  border-color: var(--accent);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3), 0 0 0 4px rgba(78, 205, 196, 0.4), 0 0 14px rgba(78, 205, 196, 0.25);
+}
+
+.capture-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 6px solid transparent;
+  border-image: conic-gradient(from 0deg, var(--accent) 0%, var(--accent) var(--capture-progress, 0%), transparent var(--capture-progress, 0%)) 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 1;
+}
+
+.camera-toggle-btn.capture-holding .capture-ring {
+  opacity: 1;
+}
+
+.capture-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  z-index: 30;
+  animation: capture-flash 220ms ease-out;
+}
+
+@keyframes capture-flash {
+  to { opacity: 0; }
+}
+
 /* Lens switch button */
 .lens-switch-btn {
   background: rgba(0, 0, 0, 0.6);

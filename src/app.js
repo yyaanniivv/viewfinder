@@ -30,6 +30,7 @@ import { initSettingsUI } from './settings-ui.js';
 import { initGPSUI } from './gps-ui.js';
 import { initCompassUI } from './compass-ui.js';
 import { initCameraControls } from './camera-controls.js';
+import { initCapture } from './capture.js';
 
 const video = document.getElementById('camera');
 const canvas = document.getElementById('overlay');
@@ -266,6 +267,16 @@ async function init() {
     state,
   });
 
+  // Capture on long press: screenshot of the camera view (video + overlay)
+  const capture = initCapture({
+    cameraToggleBtn,
+    video,
+    overlay: document.getElementById('overlay'),
+    isCameraEnabled: () => state.cameraEnabled,
+    debug,
+    showError,
+  });
+
   // Make camera controls available globally for settings callbacks
   state.onCameraToggle = (enabled) => {
     state.cameraEnabled = enabled;
@@ -397,6 +408,7 @@ async function init() {
   debug('Animation loop started');
 
   cameraToggleBtn?.addEventListener('click', () => {
+    if (capture?.wasJustCaptured()) return;
     cameraControls.toggleCamera();
     cameraEnabledCheckbox.checked = state.cameraEnabled;
   });
