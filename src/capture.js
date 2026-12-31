@@ -29,7 +29,7 @@ export function initCapture(deps = {}) {
 
   // Radial progress ring that forms around the shutter button while holding
   const ringSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  ringSvg.className = 'capture-ring';
+  ringSvg.setAttribute('class', 'capture-ring');
   ringSvg.setAttribute('aria-hidden', 'true');
   ringSvg.innerHTML =
     '<circle class="capture-ring-path" cx="50%" cy="50%" r="38" stroke-width="7" fill="none"/>';
