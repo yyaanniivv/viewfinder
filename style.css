@@ -237,7 +237,9 @@ input, select, button {
   box-shadow: 0 4px 20px rgba(0,0,0,0.3), 0 0 0 4px rgba(78, 205, 196, 0.3);
 }
 
-/* Capture on long press: radial progress ring around the shutter button */
+/* Capture on long press: radial progress ring around the shutter button.
+   The outer .capture-ring is circular with overflow: hidden so the square
+   conic-gradient border-image below clips to a true circle. */
 .camera-toggle-btn {
   position: relative;
   z-index: 2;
@@ -252,9 +254,9 @@ input, select, button {
 
 .capture-ring {
   position: absolute;
-  inset: -10px;
-  width: calc(100% + 20px);
-  height: calc(100% + 20px);
+  inset: -8px;              /* slightly larger than the 72px button */
+  border-radius: 50%;
+  overflow: hidden;         /* clips the square conic-gradient to a circle */
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s ease;
@@ -262,18 +264,16 @@ input, select, button {
   display: block;
 }
 
-.capture-ring circle {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 7;
-  stroke-linecap: round;
-  /* 2 * PI * r(38) ≈ 239. Starts at 12 o'clock (rotate -90deg) and draws
-     clockwise around the edge as stroke-dashoffset decreases to 0. */
-  stroke-dasharray: 239;
-  stroke-dashoffset: 239; /* hidden until holding starts */
+.capture-ring-progress {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 7px solid transparent;
+  /* Draws clockwise from 12 o'clock as --capture-progress goes 0% → 100% */
+  border-image: conic-gradient(from -90deg, var(--accent) 0%, var(--accent) var(--capture-progress, 0%), transparent var(--capture-progress, 0%)) 1;
+  border-image-slice: 1;
   filter: drop-shadow(0 0 6px rgba(78, 205, 196, 0.45));
-  transform: rotate(-90deg);
-  transform-origin: 50% 50%;
 }
 
 .camera-toggle-btn.capture-holding .capture-ring {

@@ -2,10 +2,10 @@
  * Capture on long press for Viewfinder
  *
  * Press and hold the camera (shutter) button. While holding, a radial
- * progress circle forms around the button — like the hold-to-confirm
- * controls in certain games. When the circle completes, a screenshot of
- * the camera view (video frame + horizon/marker overlay) is captured and
- * offered as a downloadable PNG so it can be shared later.
+ * progress ring forms around the button — like hold-to-confirm controls
+ * in games. When the ring completes (~2.5s), a screenshot of the view
+ * (camera frame composited with the horizon/marker overlay) is captured
+ * and downloaded automatically in the background as a PNG to share.
  *
  * A short tap still toggles the camera; dragging off the button cancels.
  */
@@ -27,17 +27,17 @@ export function initCapture(deps = {}) {
   let capturing = false;
   let justCaptured = false;
 
-  // Radial progress ring that forms around the shutter button while holding
-  const ringSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  ringSvg.setAttribute('class', 'capture-ring');
-  ringSvg.setAttribute('aria-hidden', 'true');
-  ringSvg.innerHTML =
-    '<circle class="capture-ring-path" cx="50%" cy="50%" r="38" stroke-width="7" fill="none"/>';
-  const ringCircle = ringSvg.querySelector('.capture-ring-path');
-  // Circumference = 2 * PI * r(38) ≈ 239. Start fully hidden (offset = dasharray).
-  ringCircle.setAttribute('stroke-dasharray', '239');
-  ringCircle.setAttribute('stroke-dashoffset', '239');
-  cameraToggleBtn?.appendChild(ringSvg);
+  // Circular progress ring wrapper. The wrapper is circular with overflow:
+  // hidden so the square conic-gradient border-image clips to a true circle.
+  const ring = document.createElement('div');
+  ring.className = 'capture-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  ring.style.setProperty('--capture-progress', '0%');
+
+  const progress = document.createElement('div');
+  progress.className = 'capture-ring-progress';
+  ring.appendChild(progress);
+  cameraToggleBtn?.appendChild(ring);
 
   /**
    * Brief white flash over the camera viewport when the capture fires
@@ -52,8 +52,6 @@ export function initCapture(deps = {}) {
 
   /**
    * Auto-download the captured PNG in the background (no prompt/toast).
-   * Creates a hidden anchor, clicks it to trigger the download, then revokes
-   * the blob URL once the browser has picked it up.
    */
   function downloadCapture(url, name) {
     const dl = document.createElement('a');
@@ -74,18 +72,20 @@ export function initCapture(deps = {}) {
     }
   }
 
+  /** Reset all hold/capture UI state back to idle. */
   function resetUI() {
     stopAnimation();
     holdStart = 0;
     capturing = false;
     cameraToggleBtn?.classList.remove('capture-holding');
-    ringCircle.style.strokeDashoffset = '239';
-    ringSvg.style.opacity = '0';
+    ring.style.setProperty('--capture-progress', '0%');
+    ring.style.opacity = '0';
   }
 
   /**
    * Composite the current video frame and the overlay canvas into a PNG
-   * and download it in the background (no prompt).
+   * and download it in the background (no prompt). Always resets UI state
+   * afterwards, whether capture succeeds or fails.
    */
   async function captureScreenshot() {
     if (capturing) return;
@@ -125,6 +125,7 @@ export function initCapture(deps = {}) {
       showError?.('Failed to capture screenshot');
     } finally {
       capturing = false;
+      resetUI(); // always return to idle, even on error
     }
   }
 
@@ -142,17 +143,16 @@ export function initCapture(deps = {}) {
   function beginHold() {
     if (holdStart) return;
     cameraToggleBtn?.classList.add('capture-holding');
-    ringSvg.style.opacity = '1';
+    ring.style.opacity = '1';
     holdStart = performance.now();
     (function animate(now) {
       if (!holdStart) return;
       const p = Math.min(100, ((now - holdStart) / HOLD_DURATION) * 100);
-      // 2 * PI * r(38) ≈ 239: full dash hidden at offset 239, fully drawn at 0
-      ringCircle.style.strokeDashoffset = String(239 * (1 - p / 100));
+      ring.style.setProperty('--capture-progress', `${p}%`);
       if (p >= 100) {
         raf = null;
         holdStart = 0;
-        cameraToggleBtn?.classList.remove('capture-holding');
+        // captureScreenshot() resets the UI in its finally block
         captureScreenshot();
         return;
       }
@@ -162,7 +162,7 @@ export function initCapture(deps = {}) {
 
   function endHold() {
     if (!holdStart) return;
-    // Only treat as a completed capture if the circle finished;
+    // Only treat as a completed capture if the hold duration was reached;
     // otherwise it was a short tap — cancel silently.
     if (performance.now() - holdStart >= HOLD_DURATION) {
       completeHold();
@@ -188,7 +188,7 @@ export function initCapture(deps = {}) {
       });
       cameraToggleBtn?.removeEventListener('pointerdown', beginHold);
       resetUI();
-      ringSvg.remove();
+      ring.remove();
     },
     /** True once after a capture fired, to let the click handler skip the toggle */
     wasJustCaptured() {
