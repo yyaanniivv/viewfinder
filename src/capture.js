@@ -11,7 +11,7 @@
  */
 
 // How long the button must be held before the capture fires
-const HOLD_DURATION = 1000; // ms
+const HOLD_DURATION = 1500; // ms
 
 export function initCapture(deps = {}) {
   const {
@@ -34,6 +34,9 @@ export function initCapture(deps = {}) {
   ringSvg.innerHTML =
     '<circle class="capture-ring-path" cx="50%" cy="50%" r="38" stroke-width="7" fill="none"/>';
   const ringCircle = ringSvg.querySelector('.capture-ring-path');
+  // Circumference = 2 * PI * r(38) ≈ 239. Start fully hidden (offset = dasharray).
+  ringCircle.setAttribute('stroke-dasharray', '239');
+  ringCircle.setAttribute('stroke-dashoffset', '239');
   cameraToggleBtn?.appendChild(ringSvg);
 
   /**
