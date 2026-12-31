@@ -83,9 +83,46 @@ export function initCapture(deps = {}) {
   }
 
   /**
-   * Composite the current video frame and the overlay canvas into a PNG
-   * and download it in the background (no prompt). Always resets UI state
-   * afterwards, whether capture succeeds or fails.
+   * Draw a video into ctx covering the w×h canvas with object-fit: cover
+   * semantics (scale up to cover, crop overflow) so the frame is never
+   * stretched or squished regardless of aspect ratio.
+   */
+  function drawVideoCovered(ctx, video, w, h) {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh || !w || !h) return;
+
+    const videoAspect = vw / vh;
+    const canvasAspect = w / h;
+
+    let dx = 0;
+    let dy = 0;
+    let dw = w;
+    let dh = h;
+
+    if (videoAspect > canvasAspect) {
+      // Video is wider relative to its height: scale to height, crop width.
+      const scale = h / vh;
+      const scaledW = vw * scale;
+      dx = (w - scaledW) / 2;
+      dw = scaledW;
+      dh = h;
+    } else {
+      // Video is taller relative to its width: scale to width, crop height.
+      const scale = w / vw;
+      const scaledH = vh * scale;
+      dy = (h - scaledH) / 2;
+      dw = w;
+      dh = scaledH;
+    }
+
+    ctx.drawImage(video, 0, 0, vw, vh, dx, dy, dw, dh);
+  }
+
+  /**
+   * Composite the current view into a PNG and download it in the background
+   * (no prompt). Captures the camera frame (object-fit: cover, not squished)
+   * plus the horizon/marker overlay — the whole viewport content.
    */
   async function captureScreenshot() {
     if (capturing) return;
@@ -94,25 +131,26 @@ export function initCapture(deps = {}) {
     justCaptured = true;
     setTimeout(() => { justCaptured = false; }, 300); // suppress the ensuing click toggle
 
+    const viewport = document.getElementById('camera-viewport');
+    const w = viewport?.clientWidth || 0;
+    const h = viewport?.clientHeight || 0;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    // Composite the viewport contents: camera frame with cover semantics
+    // (never stretched/squished) then the horizon/marker overlay on top.
+    if (video && video.videoWidth > 0) {
+      drawVideoCovered(ctx, video, w, h);
+    }
+    if (overlay) ctx.drawImage(overlay, 0, 0, w, h);
+
+    // Visual flash feedback after drawing so it never appears in the screenshot
     flashViewport();
 
     try {
-      const viewport = document.getElementById('camera-viewport');
-      const w = viewport?.clientWidth || 0;
-      const h = viewport?.clientHeight || 0;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-
-      // Composite whatever is visible: the camera frame (if on) plus the
-      // horizon/marker overlay on top. Works even with the camera off.
-      if (video && video.videoWidth > 0) {
-        ctx.drawImage(video, 0, 0, w, h);
-      }
-      if (overlay) ctx.drawImage(overlay, 0, 0, w, h);
-
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       const url = URL.createObjectURL(blob);
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 16);
